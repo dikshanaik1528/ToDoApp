@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>📝 Todo App</title>
+  <script src="https://cdn.jsdelivr.net/npm/ethers@6.8.1/dist/ethers.umd.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      text-align: center;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.1);
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.2);
+      max-width: 400px;
+      width: 100%;
+    }
+
+    input[type="text"] {
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      width: 70%;
+      margin-right: 5px;
+    }
+
+    button {
+      background: #ff9800;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #e68900;
+      transform: scale(1.05);
+    }
+
+    ul {
+      list-style: none;
+      padding: 0;
+      margin-top: 20px;
+    }
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.2);
+      padding: 10px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+
+    li.completed {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>📝 Todo App</h1>
+
+    <button onclick="connectWallet()">🔌 Connect Wallet</button>
+    <p id="walletAddress">Wallet: Not connected</p>
+
+    <div style="margin-top: 15px;">
+      <input type="text" id="taskInput" placeholder="Enter a task" />
+      <button onclick="addTask()">➕ Add</button>
+    </div>
+
+    <ul id="taskList"></ul>
+  </div>
+
+  <script>
+    let provider;
+    let signer;
+    let contract;
+
+    const contractAddress = "0xf611995C65079016407cC0e1D5Cc12933F093Df1";
+    const abi = [
+      "function createTask(string memory _content) public",
+      "function toggleTask(uint _taskId) public",
+      "function deleteTask(uint _taskId) public",
+      "function getMyTasks() public view returns (tuple(uint id, string content, bool completed)[])"
+    ];
+
+    async function connectWallet() {
+      if (window.ethereum) {
+        provider = new ethers.BrowserProvider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        signer = await provider.getSigner();
+        const address = await signer.getAddress();
+        document.getElementById("walletAddress").innerText = "Wallet: " + address;
+
+        contract = new ethers.Contract(contractAddress, abi, signer);
+        loadTasks(); // Load tasks after connecting
+      } else {
+        alert("Please install MetaMask!");
+      }
+    }
+
+    async function addTask() {
+      const input = document.getElementById("taskInput");
+      const content = input.value.trim();
+      if (!content) return;
+
+      const tx = await contract.createTask(content);
+      await tx.wait();
+      input.value = "";
+      loadTasks();
+    }
+
+    async function toggleTask(id) {
+      const tx = await contract.toggleTask(id);
+      await tx.wait();
+      loadTasks();
+    }
+
+    async function deleteTask(id) {
+      const tx = await contract.deleteTask(id);
+      await tx.wait();
+      loadTasks();
+    }
+
+    async function loadTasks() {
+      if (!contract) return;
+      const tasks = await contract.getMyTasks();
+      const taskList = document.getElementById("taskList");
+      taskList.innerHTML = "";
+
+      tasks.forEach(task => {
+        const li = document.createElement("li");
+        li.className = task.completed ? "completed" : "";
+
+        li.innerHTML = `
+          <span onclick="toggleTask(${task.id})" style="cursor:pointer;">${task.content}</span>
+          <button onclick="deleteTask(${task.id})">🗑️</button>
+        `;
+        taskList.appendChild(li);
+      });
+    }
+  </script>
+</body>
+</html>
